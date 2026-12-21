@@ -12,6 +12,8 @@ import catalog from "./catalog.json";
 import { market } from "./market";
 import {
   createIcons,
+  Plus,
+  FastForward,
   Search,
   ArrowRight,
   Sparkles,
@@ -43,7 +45,7 @@ async function initialMarket() {
     "list",
     () =>
       createIcons({
-        icons: { Search, ArrowRight, Sparkles, ChevronLeft, ChevronRight },
+        icons: { Plus, FastForward, Search, ArrowRight, Sparkles, ChevronLeft, ChevronRight },
       }),
   );
 }
@@ -214,6 +216,9 @@ async function boot() {
     setupPage();
     return;
   }
+  $(".local").textContent = "連線中";
+  $(".wide").textContent = "正在確認網路";
+  $("#skip").hidden = true;
   const sim = opts.has("demo");
   let deployed = false,
     failed = false;

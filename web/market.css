@@ -753,3 +753,22 @@ nav {
 .launch nav,.launch .tools,.hosted input[type=file],.hosted label:has(input[type=file]),.hosted #modal .pair+small,.hosted #attachment+small{display:none!important}
 .hosted .dark{white-space:nowrap}
 @media(max-width:610px){.hosted nav .dark{font-size:12px;padding:8px}.hosted nav{gap:0 5px}}
+
+/* Keep the active network visible even on narrow screens. */
+.hosted .tools .local {
+  display: inline-flex;
+  white-space: nowrap;
+}
+.hosted .tools {
+  flex-wrap: wrap;
+}
+.launch .card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 920px) {
+  .hosted .tools .wide {
+    display: inline;
+    font-size: 12px;
+  }
+}

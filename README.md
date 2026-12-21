@@ -4,6 +4,7 @@
 
 ## 網站與部署
 
+- [開啟 TrustFund](https://trustfund-tw.vercel.app/) · [體驗模擬版](https://trustfund-tw.vercel.app/?demo=1) · [首次部署](https://trustfund-tw.vercel.app/?deploy=1)
 - 首頁會讀取 Sepolia。若尚未上鏈，先開啟瀏覽器內的模擬鏈。網址加上 `?demo=1` 可隨時進入獨立演示，每次重新整理都會重設。模擬鏈在瀏覽器執行初始交易，啟動期間可先瀏覽範例。
 - 首次啟用時以桌機 MetaMask 開啟 `?deploy=1`，使用頁面列出的主要錢包，核對三位 Safe 持有人與 Gas 後簽署一筆 Sepolia 合約建立交易。沒有伺服器簽名金鑰。請不要輸入私鑰或助記詞。
 - 交易目標為標準 CREATE2 工廠 `0x4e59b44847b379578588920cA78FbF26c0B4956C`。固定部署計畫見 web/sepolia.json。預計代理地址為 `0x6581e3e01FC2C16E046a5c2fA36a1Dc8b337aa4e`。出現交易收據且該地址有程式碼才代表部署完成。腳本會檢查 Safe 權限與 USDC。正式測試網從零個專案開始，沒有測試身份切換或快轉功能。網站版不提供本地附件保存，請使用公開連結。
