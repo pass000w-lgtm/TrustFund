@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>TrustFund｜里程碑群眾募資</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/market.css" />
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a class="logo" href="#list"
+          ><svg width="38" height="38" viewBox="0 0 40 40" fill="currentColor">
+            <path
+              d="M2 4h36l-6 10H20l-6 11H2l6-11H2zM22 17h10L21 36H10z"
+            /></svg
+          >TrustFund</a
+        >
+        <a href="#list" id="list">探索專案</a
+        ><a href="#backed" id="backed">我的贊助</a
+        ><a href="#studio" id="studio">發起人後台</a
+        ><a id="govern" href="#govern">多簽治理</a
+        ><button id="guide">運作方式</button> <span class="push"></span
+        ><button id="new"><i data-lucide="plus"></i>發起專案</button
+        ><button id="wallet" class="dark"></button>
+      </nav>
+    </header>
+    <main>
+      <div class="tools">
+        <span class="local"><b></b> Hardhat 測試鏈</span
+        ><span class="wide">僅供演示 ・ Gas 使用測試 ETH</span
+        ><span class="push"></span
+        ><button id="balance" title="領取測試幣"></button>
+        <label
+          >模擬身分
+          <select id="role">
+            <option>體驗帳號</option>
+            <option>發起人</option>
+            <option>贊助者 A</option>
+            <option>贊助者 B</option>
+            <option>簽署人 A</option>
+            <option>簽署人 B</option>
+            <option>簽署人 C</option>
+          </select></label
+        >
+        <button id="skip"><i data-lucide="fast-forward"></i>快轉至截止</button>
+      </div>
+      <div id="app" aria-live="polite">讀取鏈上專案中…</div>
+    </main>
+    <dialog>
+      <form id="form">
+        <button type="button" class="close" aria-label="關閉">×</button>
+        <section id="modal"></section>
+        <p id="error" role="alert"></p>
+      </form>
+    </dialog>
+    <output hidden></output>
+    <script type="module" src="/boot.js"></script>
+  </body>
+</html>

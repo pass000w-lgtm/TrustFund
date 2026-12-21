@@ -1,0 +1,35 @@
+
+> trustfund@1.0.0 test
+> hardhat test
+
+
+
+  V2 profiles
+    ✔ preserves old project and funds alongside immutable profile (63ms)
+    ✔ rejects invalid metadata, rolls back creation and enforces original terms (110ms)
+    ✔ still enforces the timelock and initialization guard after upgrade
+
+  TrustFund
+    ✔ caps pledges, rejects self funding, blank terms and unknown projects (68ms)
+    ✔ releases 20/30/50 and allows only creator to collect once (443ms)
+    ✔ funding timeout returns every contribution and isolates projects (40ms)
+    ✔ strictly enforces deadline and delivery timeout (55ms)
+    ✔ checks submitter, evidence, voter, double votes and early settlement (129ms)
+    ✔ tie and abstention cannot approve (111ms)
+    ✔ keeps approved but unclaimed payout separate from refunds (409ms)
+    ✔ rejects reinitialization on both implementation and proxy
+    ✔ upgrades only via delayed operation and preserves live vote, balance and entitlements (657ms)
+
+  TrustFund V3
+    ✔ keeps V2 ETH accounts and forbids unbonded creation (39ms)
+    ✔ enforces exact asset, allowance, rate and cap (78ms)
+    ✔ returns bond on funding failure with and without contributions (170ms)
+    ✔ success pays USDC and releases the bond once (221ms)
+    ✔ rejecting a submitted milestone does not reward voters (111ms)
+    ✔ missed second delivery distributes 800+50 independently of 200 approved (135ms)
+    ✔ ETH bonds round up, cannot be skipped and compensate on timeout (55ms)
+    ✔ Safe alone can propose. Two owners and the full delay change future bonds only (1136ms)
+
+
+  20 passing (14s)
+

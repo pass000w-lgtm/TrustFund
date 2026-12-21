@@ -1,0 +1,12 @@
+node_modules
+artifacts
+cache
+.openzeppelin/unknown-*.json
+web/dist
+web/deployment.json
+.env*
+
+dist/
+.vercel/
+*.pem
+*.key

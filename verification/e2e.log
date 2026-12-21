@@ -1,0 +1,16 @@
+TrustFund V3 / Playwright local demo
+Run 1 — successful checks before the reload role mismatch
+PASS USDC approval, 350 pledge and 367.5 payout including compensation
+PASS two Safe approvals, queue, wait, apply new rate to future projects
+PASS search, filters, carousel, account-specific pending vote, mobile navigation
+PASS local UnixFS evidence CID, multi-block PDF round trip
+PASS pledge, submit, weighted vote, approval, withdraw 2 ETH, timeout, refund 8 ETH, ledger and cross-project balance
+The last test timed out waiting for claimBond after reload switched to the visitor account. The test now reselects the creator after reload.
+Run 2 — isolated repeat of the creation and bond return flow (CREATE_ONLY=1)
+
+> trustfund@3.0.0 e2e
+> node scripts/e2e.js
+
+PASS return USDC bond on funding timeout
+PASS create V3 USDC with 5% deposit, upload cover, reload and search by summary
+Reset demo snapshot

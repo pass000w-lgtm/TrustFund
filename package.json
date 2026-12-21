@@ -1,0 +1,42 @@
+{
+  "name": "trustfund",
+  "version": "3.0.0",
+  "description": "TrustFund — ETH and mock USDC milestone crowdfunding with Safe governance",
+  "main": "index.js",
+  "scripts": {
+    "test": "hardhat test",
+    "build": "vite build web",
+    "demo": "node scripts/demo.js",
+    "deploy": "hardhat run scripts/deploy.js --network localhost",
+    "chain": "hardhat node --hostname 127.0.0.1",
+    "e2e": "node scripts/e2e.js",
+    "gas": "hardhat run scripts/gas.js",
+    "build:hosted": "node scripts/build-hosted.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "@nomicfoundation/hardhat-ethers": "^3.1.4",
+    "@openzeppelin/contracts": "^5.4.0",
+    "@openzeppelin/contracts-upgradeable": "^5.4.0",
+    "@openzeppelin/hardhat-upgrades": "^3.9.1",
+    "@safe-global/safe-deployments": "^1.37.68",
+    "@safe-global/safe-smart-account": "^1.5.0",
+    "blockstore-core": "^7.0.1",
+    "ethers": "^6.18.0",
+    "ganache": "^7.9.2",
+    "hardhat": "^2.28.6",
+    "ipfs-unixfs-exporter": "^16.2.7",
+    "ipfs-unixfs-importer": "^17.1.1",
+    "lucide": "^1.94.0",
+    "multiformats": "^14.0.8",
+    "playwright-core": "^1.66.1",
+    "solc": "^0.8.28",
+    "vite": "^7.3.8"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  }
+}
