@@ -756,7 +756,7 @@ nav {
 
 /* Keep the active network visible even on narrow screens. */
 .hosted .tools .local {
-  display: inline-flex;
+  display: inline-flex !important;
   white-space: nowrap;
 }
 .hosted .tools {
