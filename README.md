@@ -1,6 +1,14 @@
 # TrustFund | Ethereum Sepolia
 
-繁體中文里程碑群眾募資 DApp。支援 ETH / Circle Sepolia USDC、履約保證金、Safe 2/3 即時治理與合約升級時間鎖。本專案僅供測試，請勿使用真實資產。
+繁體中文里程碑群眾募資 DApp。支援 ETH / Circle Sepolia USDC、履約保證金、Safe 2/3 即時治理。本專案僅供測試，請勿使用真實資產。
+
+## Sepolia 即時治理新版
+
+[部署新版](https://trustfund-tw.vercel.app/?deploy=1) 使用同一組三位持有人及原 Safe，另建代理 `0x1B6003e665ba671D9dED5046876f65842447201C` 與實作。部署頁會要求第一位持有人確認一筆零轉帳的工廠交易。初始費率 5%。用 `npx hardhat compile && node scripts/export-instant.js` 重現 web/instant.json。
+
+首頁在新代理有程式碼並通過鏈上設定檢查後連接新版。新版由 Safe 直接控制營運及 UUPS 升級，沒有時間鎖，兩位持有人即可立即變更合約邏輯。請僅使用測試資產。新舊平台共用 Safe 序號，各自獨立記帳。舊案及代幣授權不會移轉，舊時間鎖的待執行提案仍有效且僅影響舊代理。
+
+[舊版入口](https://trustfund-tw.vercel.app/?legacy=1) 保留原代理。下文有關舊代理部署、V3 升級及 48 小時時間鎖僅適用於舊版或本機示範。
 
 ## 多簽治理與 V4
 
@@ -22,7 +30,7 @@
 
 第一位以 Safe 的 approveHash 核准。第二位直接呼叫 execTransaction，Safe 以送出者身分驗證最後一票。提案雜湊綁定目標、操作和 Safe 序號。同序號只有一案能執行。V4 的 setFundingPaused 及 setBondBps 只接受綁定的 Safe。已開啟的 Sepolia 頁面會定期讀取暫停狀態，送出時仍由合約即時檢查。
 
-### 在 Sepolia 啟用 V4（一次性升級）
+### 舊代理的 V3 → V4 升級（新版不需要）
 
 1. 頁首顯示 Sepolia V3 時，連接錢包後在「多簽治理」按「部署 V4 實作合約」。核對 CREATE2 工廠、轉帳額 0 和測試網 Gas。已有預期程式碼時直接預覽升級。
 2. 核對新實作地址 `0x80C2cb0a871BE59Ab115259393a824a55930fEAE`，選「預覽 V4 升級提案」。本次 upgradeToAndCall 在同一筆交易中以 initializeOperations 綁定現有 Safe，不會重設專案、資產或費率。請使用本版部署頁及新提案，不要沿用舊 V4 實作。
@@ -33,11 +41,11 @@
 
 `npx hardhat run scripts/export-v4.js` 會以 SepoliaLogic 和本機 V3 為基準檢查儲存布局，產生 `web/v4.json`。在乾淨工作樹執行後可用 `git diff --exit-code web/v4.json` 核對。歷史 V3 合約保留以便重現原代理部署。測試請執行 `npm test`。
 
-## 網站與部署
+## 舊版部署紀錄
 
-- [開啟 TrustFund](https://trustfund-tw.vercel.app/) · [體驗模擬版](https://trustfund-tw.vercel.app/?demo=1) · [首次部署](https://trustfund-tw.vercel.app/?deploy=1)
+- [開啟 TrustFund](https://trustfund-tw.vercel.app/) · [體驗模擬版](https://trustfund-tw.vercel.app/?demo=1)
 - 首頁會讀取 Sepolia。若尚未上鏈，先開啟瀏覽器內的模擬鏈。網址加上 `?demo=1` 可隨時進入獨立演示，每次重新整理都會重設。模擬鏈在瀏覽器執行初始交易，啟動期間可先瀏覽範例。
-- 首次啟用時以桌機 MetaMask 開啟 `?deploy=1`，使用頁面列出的主要錢包，核對三位 Safe 持有人與 Gas 後簽署一筆 Sepolia 合約建立交易。沒有伺服器簽名金鑰。請不要輸入私鑰或助記詞。
+- 原始部署使用桌機 MetaMask，使用頁面列出的主要錢包，核對三位 Safe 持有人與 Gas 後簽署一筆 Sepolia 合約建立交易。沒有伺服器簽名金鑰。請不要輸入私鑰或助記詞。
 - 交易目標為標準 CREATE2 工廠 `0x4e59b44847b379578588920cA78FbF26c0B4956C`。固定部署計畫見 web/sepolia.json。預計代理地址為 `0x6581e3e01FC2C16E046a5c2fA36a1Dc8b337aa4e`。出現交易收據且該地址有程式碼才代表部署完成。腳本會檢查 Safe 權限與 USDC。正式測試網從零個專案開始，沒有測試身份切換或快轉功能。網站版不提供本地附件保存，請使用公開連結。
 - 合約使用官方 Safe 1.5.0 singleton、OpenZeppelin TimelockController、UUPS 和 Circle 的 Sepolia 測試代幣。發起人與贊助者均須自行備妥測試 ETH。瀏覽器會讀取公開 RPC，事件頁顯示最近 3,000 個區塊。
 

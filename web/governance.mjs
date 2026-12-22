@@ -55,11 +55,11 @@ const actions = new Interface([
 // A link pins the exact action AND Safe nonce. No arbitrary calldata from URLs.
 export async function policy(fund, rpc, config, choice, pinned) {
   const safe = new Contract(config.safe, safeABI, rpc),
-    lock = new Contract(config.lock, lockABI, rpc);
+    lock = config.instant ? null : new Contract(config.lock, lockABI, rpc);
   const [nonce, rate, delay, owners, threshold, block] = await Promise.all([
     safe.nonce(),
     fund.bondBps(),
-    lock.getMinDelay(),
+    lock ? lock.getMinDelay() : 0n,
     safe.getOwners(),
     safe.getThreshold(),
     rpc.getBlock("latest"),
@@ -172,6 +172,8 @@ export async function governance({
 }) {
   const modern = version >= 4n;
   const route = location.hash.match(routePattern);
+  if (config.instant && route?.[1] === "upgrade")
+    return location.assign("/?legacy=1" + location.hash);
   const deployed = !modern && config.live && (await checkImplementation(rpc));
   const g = await policy(
     fund,
@@ -283,7 +285,7 @@ export async function governance({
     <p>第一位簽署人按「簽署同意」，再${config.live ? "分享提案連結給另一位簽署人" : "從上方切換至另一位簽署人"}。同一序號只能執行一份提案。</p>
     ${
       modern
-        ? `<b>即時生效</b><p>另一位簽署人按「簽署並立即執行」。交易確認後，暫停、恢復或費率調整即生效，無需排程。合約升級仍受時間鎖保護。</p>`
+        ? `<b>即時生效</b><p>另一位簽署人按「簽署並立即執行」。交易確認後，暫停、恢復或費率調整即生效，無需排程。${config.instant ? "合約升級也由 Safe 直接管理，不設時間鎖。" : "合約升級仍受時間鎖保護。"}</p>`
         : `<b>升級須等待 ${Number(delay) / 3600} 小時</b><p>另一位簽署人按「簽署並送交時間鎖」。請保存連結，期滿後重新讀取並按「執行提案」。</p>`
     }
     ${
@@ -296,7 +298,7 @@ export async function governance({
             .join("")}`
         : ""
     }
-    <b>Safe 錢包</b><small>${safe.target}</small><b>時間鎖</b><small>${lock.target}</small></aside></div></div>`;
+    <b>Safe 錢包</b><small>${safe.target}</small><b>時間鎖</b><small>${lock?.target ?? "無"}</small></aside></div></div>`;
   if ($("#switchAccount"))
     $("#switchAccount").onclick = () => $("#wallet").click();
   if (!route) {

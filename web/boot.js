@@ -6,7 +6,8 @@ import {
   formatEther,
   keccak256,
 } from "ethers";
-import plan from "./sepolia.json";
+import legacy from "./sepolia.json";
+import instant from "./instant.json";
 import demo from "./demo.json";
 import catalog from "./catalog.json";
 import { market } from "./market";
@@ -96,12 +97,13 @@ export async function wallet() {
   return p;
 }
 function setupPage() {
+  const plan = instant;
   document.body.classList.add("launch");
   $("#app").innerHTML =
     `<div class="dash"><a href="/">← 回到 TrustFund</a><h1>部署至 Ethereum Sepolia</h1>
- <div class="grid"><section class="card"><h2>一次建立四個合約</h2>
- <p>這筆交易會建立 TrustFund 的 UUPS 代理、實作合約、Safe 多簽與 48 小時時間鎖。只支付測試網 Gas，不轉入 ETH 或 USDC，不要求代幣授權。</p>
- <b>固定的 2/3 Safe 簽署人</b>
+ <div class="grid"><section class="card"><h2>重新部署 V4 即時治理版</h2>
+ <p>建立新的 UUPS 代理與實作合約，沿用原有 Safe。兩人同意即可立即調整費率、暫停、恢復及升級合約，沒有等待期。舊案和資產不會移轉。只支付測試網 Gas，不轉入 ETH 或 USDC，不要求代幣授權。</p>
+ <b>沿用 2/3 Safe</b><p>${plan.safe}</p>
  ${plan.owners.map((o, i) => `<p>${i ? "簽署人 " + "ABC"[i] : "簽署人 A ・ 部署錢包"}<br><code>${o}</code></p>`).join("")}
  <button class="primary" id="check">連接主要錢包並估算 Gas</button><p id="cost" role="status"></p>
  <button hidden class="primary" id="deploy">確認資料並開啟錢包簽署</button>
@@ -119,7 +121,7 @@ function setupPage() {
   };
   async function verify() {
     const p = await wallet();
-    if ((await p.getSigner()).address !== tx.from)
+    if (!(await p.hasSigner(tx.from)))
       throw Error("請切換至上方指定的部署錢包。");
     if ((await p.getCode(plan.address)) !== "0x")
       throw Error("此地址已有合約，請直接回到首頁。");
@@ -161,7 +163,7 @@ function setupPage() {
       if (
         !receipt ||
         receipt.status !== 1 ||
-        (await p.getCode(plan.address)) === "0x"
+        (await p.getCode(plan.address, receipt.blockNumber)) === "0x"
       )
         throw Error("請先檢查交易收據與地址，切勿重複送出。");
       location.assign("/");
@@ -229,11 +231,20 @@ async function boot() {
   $(".wide").textContent = "正在確認網路";
   $("#skip").hidden = true;
   const sim = opts.has("demo");
+  let plan =
+    opts.has("legacy") || location.hash.startsWith("#govern/upgrade/")
+      ? legacy
+      : instant;
   let deployed = false,
     failed = false;
   if (!sim) {
     status("檢查 Sepolia 合約…");
     try {
+      if (
+        plan === instant &&
+        (await read("eth_getCode", [instant.address, "latest"])) === "0x"
+      )
+        plan = legacy;
       deployed = (await read("eth_getCode", [plan.address, "latest"])) !== "0x";
     } catch {
       failed = true;
@@ -269,6 +280,31 @@ async function boot() {
   const { abi } = demo.config;
   const fund = new Contract(plan.address, abi, provider);
   const lock = await fund.authority();
+  if (plan === instant) {
+    if (
+      lock !== plan.safe ||
+      (await fund.operationsSafe()) !== plan.safe ||
+      (await fund.usdc()) !== plan.token ||
+      (await fund.version()) < 4n
+    )
+      throw Error("新代理設定不符，暫停連接。");
+    note.innerHTML =
+      '<a href="/?demo=1">體驗模擬版 ↗</a> · <a href="/?legacy=1">舊版平台</a>';
+    return {
+      config: {
+        ...plan,
+        instant: true,
+        abi,
+        accounts: [ZeroAddress],
+        live: true,
+      },
+      provider,
+      mode: "sepolia",
+    };
+  }
+  badge.textContent = "Sepolia 舊版";
+  note.innerHTML =
+    '<a href="/">首頁</a> · <a href="/?deploy=1">部署新版</a> · <a href="/?demo=1">模擬版</a>';
   const timelock = new Contract(
     lock,
     [
