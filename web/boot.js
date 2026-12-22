@@ -45,7 +45,15 @@ async function initialMarket() {
     "list",
     () =>
       createIcons({
-        icons: { Plus, FastForward, Search, ArrowRight, Sparkles, ChevronLeft, ChevronRight },
+        icons: {
+          Plus,
+          FastForward,
+          Search,
+          ArrowRight,
+          Sparkles,
+          ChevronLeft,
+          ChevronRight,
+        },
       }),
   );
 }
@@ -75,7 +83,8 @@ async function read(method, params) {
 export async function wallet() {
   if (!window.ethereum)
     throw Error("請用已安裝 MetaMask 的瀏覽器，或用錢包內建瀏覽器開啟。");
-  await window.ethereum.request({ method: "eth_requestAccounts" });
+  if (!(await window.ethereum.request({ method: "eth_accounts" })).length)
+    await window.ethereum.request({ method: "eth_requestAccounts" });
   if ((await window.ethereum.request({ method: "eth_chainId" })) !== "0xaa36a7")
     await window.ethereum.request({
       method: "wallet_switchEthereumChain",

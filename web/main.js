@@ -2,6 +2,7 @@ import {
   Contract,
   JsonRpcProvider,
   BrowserProvider,
+  getAddress,
   parseUnits,
   formatEther,
 } from "ethers";
@@ -127,7 +128,11 @@ $(".close").onclick = () => $("dialog").close();
 const send = (name, ...args) => transact(fund, name, ...args);
 async function signer() {
   if (live && !external) throw Error("請先連接 Sepolia 錢包");
-  if (external) await verifyNetwork(external);
+  if (external) {
+    await verifyNetwork(external);
+    if (!(await authorizedAccounts()).includes(who))
+      throw Error("帳號授權已變更，請重新選擇錢包帳號。");
+  }
   return (external || rpc).getSigner(who);
 }
 async function signed(contract, name, ...args) {
@@ -185,6 +190,7 @@ async function render() {
   document
     .querySelectorAll("nav a:not(.logo)")
     .forEach((link) => link.classList.toggle("selected", link.id === section));
+  $("#wallet").title = external ? who + " ・ 切換或斷開連接" : "選擇錢包帳號";
   $("#balance").textContent = live
     ? external
       ? fmt(await token.balanceOf(who), true) + " USDC"
@@ -482,31 +488,125 @@ $("#role").onchange = () =>
     who = accounts[$("#role").selectedIndex];
     await render();
   });
+// Only the injected wallet can authorize accounts. Never select the first one implicitly.
+async function authorizedAccounts() {
+  const list = await window.ethereum.request({ method: "eth_accounts" });
+  return [...new Set(list.map((a) => getAddress(a)))];
+}
+function disconnectWallet() {
+  external = null;
+  who = accounts[$("#role").selectedIndex] ?? accounts[0];
+}
+function showAccounts(list) {
+  const entries = list
+    .map((addr, index) => {
+      const owner = config.owners?.indexOf(addr) ?? -1;
+      const label =
+        owner >= 0
+          ? "簽署人 " + String.fromCharCode(65 + owner)
+          : "錢包帳號 " + (index + 1);
+      const current = external && who === addr;
+      return `<button type="button" class="accountChoice" data-account="${addr}" aria-pressed="${!!current}"><span>${label}${current ? " ・ 使用中" : ""}</span><code>${addr}</code></button>`;
+    })
+    .join("");
+  modal(
+    "選擇錢包帳號",
+    `<section id="accountPicker">
+    <p>點選要使用的帳號。此處只列出錢包已授權給本站的地址。</p>
+    ${entries || "<p>目前沒有已授權的帳號。</p>"}
+    <button type="button" class="secondary" id="moreAccounts">授權其他帳號</button>
+    <small>找不到帳號？在 MetaMask 的網站連線權限中勾選該帳號，再按「重新讀取帳號」。</small>
+    <div class="between"><button type="button" id="readAccounts">重新讀取帳號</button>
+    ${external ? '<button type="button" id="disconnect">斷開連接</button>' : ""}</div>
+    </section>`,
+  );
+  for (const button of document.querySelectorAll("[data-account]")) {
+    button.onclick = () =>
+      run(async () => {
+        const addr = button.dataset.account;
+        if (!(await authorizedAccounts()).includes(addr))
+          throw Error("帳號已移除，請重新讀取帳號。");
+        const browser = live
+          ? await wallet()
+          : new BrowserProvider(window.ethereum);
+        await verifyNetwork(browser);
+        const selected = await browser.getSigner(addr);
+        if ((await selected.getAddress()) !== addr)
+          throw Error("帳號不符，請重新選擇。");
+        external = browser;
+        who = addr;
+        $("dialog").close();
+        await render();
+      });
+  }
+  $("#readAccounts").onclick = () =>
+    run(async () => showAccounts(await authorizedAccounts()));
+  $("#moreAccounts").onclick = () =>
+    run(async () => {
+      try {
+        await window.ethereum.request({
+          method: "wallet_requestPermissions",
+          params: [{ eth_accounts: {} }],
+        });
+      } catch (e) {
+        if (e.code === 4001) throw Error("已取消授權。");
+        throw Error("請在錢包的網站連線權限中新增帳號，再按「重新讀取帳號」。");
+      }
+      showAccounts(await authorizedAccounts());
+    });
+  if ($("#disconnect"))
+    $("#disconnect").onclick = () =>
+      run(async () => {
+        disconnectWallet();
+        $("dialog").close();
+        await render();
+      });
+}
 $("#wallet").onclick = () =>
   run(async () => {
-    if (external) {
-      external = null;
-      who = accounts[$("#role").selectedIndex];
-      return render();
-    }
     if (!window.ethereum)
       return modal(
         "連接測試錢包",
         "<p>請使用有安裝 MetaMask 的瀏覽器，選擇頁首標示的網路。</p>",
       );
-    const browser = live
-      ? await wallet()
-      : new BrowserProvider(window.ethereum);
-    await verifyNetwork(browser);
-    await browser.send("eth_requestAccounts", []);
-    who = await (await browser.getSigner()).getAddress();
-    external = browser;
-    await render();
+    let list = await authorizedAccounts();
+    if (!list.length) {
+      await window.ethereum.request({ method: "eth_requestAccounts" });
+      list = await authorizedAccounts();
+    }
+    showAccounts(list);
   });
-for (const event of ["accountsChanged", "chainChanged"])
-  window.ethereum?.on(event, () => {
-    if (external) location.reload();
+
+let walletChange = 0;
+async function walletChanged(networkChanged = false) {
+  const picker = () => $("dialog").open && !!$("#accountPicker");
+  if (!external && !picker()) return;
+  const change = ++walletChange;
+  while (busy) await new Promise((resolve) => setTimeout(resolve, 60));
+  if (change !== walletChange || (!external && !picker())) return;
+  await run(async () => {
+    const list = await authorizedAccounts();
+    const wasOpen = picker();
+    const removed = external && (networkChanged || !list.includes(who));
+    if (removed) {
+      disconnectWallet();
+      if (!wasOpen) $("dialog").close();
+      await render();
+    }
+    if (wasOpen || (removed && list.length && !networkChanged))
+      showAccounts(list);
+    else if (removed) notice("錢包連線已變更，請重新選擇帳號。");
+    else if (external && list[0] !== who && !$("dialog").open)
+      showAccounts(list);
   });
+}
+if (mode !== "demo") {
+  window.ethereum?.on?.("accountsChanged", () => walletChanged());
+  window.ethereum?.on?.("chainChanged", (chain) => {
+    // Switching to the requested network while picking an account is expected.
+    if (chain !== (live ? "0xaa36a7" : "0x7a69")) walletChanged(true);
+  });
+}
 $("#skip").onclick = () =>
   modal(
     "快轉本地鏈時間",

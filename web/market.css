@@ -792,3 +792,24 @@ nav {
 .gov .pause {background:#a63d29}
 .gov .resume {background:var(--brand)}
 .gov .serviceAction:hover {filter:brightness(1.12)}
+#accountPicker .accountChoice {
+  display:grid;
+  text-align:left;
+  justify-content:stretch;
+  width:100%;
+  border:1px solid var(--line);
+  padding:12px 14px;
+  border-radius:12px;
+  margin:10px 0;
+}
+#accountPicker .accountChoice:hover,
+#accountPicker .accountChoice[aria-pressed=true] {
+  background:#edf5ee;
+  border-color:var(--brand);
+  color:var(--brand);
+}
+.accountChoice code {font-size:13px;word-break:break-all}
+#accountPicker .between {margin-top:18px;flex-wrap:wrap;gap:12px}
+#accountPicker small {display:block;margin-top:12px}
+#accountPicker #disconnect {color:#a63d29}
+.gov #switchAccount {width:auto;max-width:100%;padding:10px 16px}

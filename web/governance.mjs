@@ -277,6 +277,7 @@ export async function governance({
   $("#app").innerHTML =
     `<div class="dash gov"><div class="marketTitle"><h1>多簽治理</h1><button data-action="refresh">重新讀取</button></div>
     <p>${config.live ? "Sepolia" : "本機模擬"} ・ V${version}　募資${paused ? "已暫停" : "開放中"}　目前保證金 <b>${Number(rate) / 100}%</b></p>
+    ${config.live ? `<button id="switchAccount" class="secondary">${who === ZeroAddress ? "連接錢包並選擇帳號" : "切換帳號 ・ " + who.slice(0, 6) + "…" + who.slice(-4)}</button>` : ""}
     <div class="grid"><section class="card">${route ? review : draft}</section>
     <aside class="card"><h2>治理流程</h2><b>${owners.length} 人中至少 ${threshold} 人同意</b>
     <p>第一位簽署人按「簽署同意」，再${config.live ? "分享提案連結給另一位簽署人" : "從上方切換至另一位簽署人"}。同一序號只能執行一份提案。</p>
@@ -296,6 +297,8 @@ export async function governance({
         : ""
     }
     <b>Safe 錢包</b><small>${safe.target}</small><b>時間鎖</b><small>${lock.target}</small></aside></div></div>`;
+  if ($("#switchAccount"))
+    $("#switchAccount").onclick = () => $("#wallet").click();
   if (!route) {
     $("#rateForm").onsubmit = (e) => {
       e.preventDefault();
