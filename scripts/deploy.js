@@ -125,6 +125,7 @@ async function main() {
     await (await token.connect(user).approve(fund.target, unit(amount))).wait();
     await (await v3.connect(user).pledgeUSDC(7, unit(amount))).wait();
   }
+  await require("./demo-v4")(v3, safe, lock, owners);
   const deployment = {
     safe: safe.target,
     token: token.target,
@@ -138,13 +139,13 @@ async function main() {
       b.address,
       ...owners.map((o) => o.address),
     ],
-    abi: (await artifacts.readArtifact("TrustFundV3")).abi,
+    abi: (await artifacts.readArtifact("TrustFundV4")).abi,
   };
   require("fs").writeFileSync(
     "web/deployment.json",
     JSON.stringify(deployment),
   );
-  console.log("V3 Proxy", fund.target, "Timelock", lock.target);
+  console.log("V4 Proxy", fund.target, "Timelock", lock.target);
 }
 main().catch((e) => {
   console.error(e);

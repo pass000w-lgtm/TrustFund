@@ -125,13 +125,19 @@ const modal = (title, body, action) => {
 };
 $(".close").onclick = () => $("dialog").close();
 const send = (name, ...args) => transact(fund, name, ...args);
-async function signed(contract, name, ...args) {
+async function signer() {
   if (live && !external) throw Error("請先連接 Sepolia 錢包");
   if (external) await verifyNetwork(external);
-  const signer = await (external || rpc).getSigner(who);
-  const tx = await contract.connect(signer)[name](...args);
+  return (external || rpc).getSigner(who);
+}
+async function signed(contract, name, ...args) {
+  const tx = await contract.connect(await signer())[name](...args);
   notice("等待鏈上確認…");
-  const receipt = await rpc.waitForTransaction(tx.hash, 1, 30000);
+  const receipt = await rpc.waitForTransaction(
+    tx.hash,
+    1,
+    live ? 180000 : 30000,
+  );
   if (!receipt?.status) throw Error("請重新整理並確認交易狀態");
   return receipt;
 }
@@ -156,7 +162,14 @@ async function transact(contract, name, ...args) {
 const button = (action, label, style = "primary") =>
   `<button class="${style}" data-action="${action}">${label}</button>`;
 async function render() {
-  const page = location.hash.slice(1);
+  const page = location.hash.startsWith("#govern/")
+    ? "govern"
+    : location.hash.slice(1);
+  const version = await fund.version();
+  const paused = version >= 4n && (await fund.fundingPaused());
+  $("#new").disabled = paused;
+  $("#new").textContent = paused ? "已暫停募資" : "＋ 發起專案";
+  $("#pauseNotice").hidden = !paused;
   const match = page.match(/^project\/([1-9][0-9]*)$/);
   const section = match
     ? "project"
@@ -177,7 +190,19 @@ async function render() {
     : fmt(await token.balanceOf(who), true) + " Mock USDC ＋";
   if (section === "govern") {
     icons();
-    return governance({ fund, rpc, config, who, run, transact, render, modal });
+    return governance({
+      fund,
+      rpc,
+      config,
+      who,
+      run,
+      transact,
+      render,
+      modal,
+      version,
+      paused,
+      signer,
+    });
   }
   if (!match) return market(fund, rpc, who, section, icons);
   id = Number(match[1]);
@@ -207,7 +232,7 @@ async function render() {
     p.released +
     (finance.status === 4n ? finance.bond : 0n) -
     p.refunded;
-  const bondNames = ["舊案免繳", "託管中", "可領回", "已領回", "併入退款"];
+  const bondNames = ["免繳", "託管中", "可領回", "已領回", "併入退款"];
   const preset = stable ? 10000000n : parseUnits("0.1", 18);
   const creator = who === p.creator,
     stage = Number(p.stage),
@@ -219,6 +244,7 @@ async function render() {
   $("#skip").disabled = phase >= 3 || expired;
   let controls = "";
   if (expired) controls = button("settle", "結算本期");
+  else if (phase === 0 && paused) controls = "暫停接受贊助";
   else if (phase === 0)
     controls = creator
       ? "發起人不能贊助自己的專案。"
@@ -256,7 +282,7 @@ async function render() {
       "領回保證金 " + money(finance.bond, stable),
       "secondary",
     );
-  if (stable && phase === 0 && !creator && !expired)
+  if (!paused && stable && phase === 0 && !creator && !expired)
     controls +=
       "<small>先授權本次金額，再確認贊助。若中途取消，可從頁首餘額撤銷授權。</small>";
   const rows = p.terms
@@ -282,7 +308,7 @@ async function render() {
   <div class="between">我的贊助 <b>${eth(mine)} ${currency}</b></div>
   <div class="between">已核准撥款 <b>${eth(p.released)} ${currency}</b></div>
   <div class="between">未撥餘額（含補償） <b>${eth(balance)} ${currency}</b></div></div>
-  <div class="bondbox"><div class="between"><b>履約保證金 ${Number(finance.rate) / 100}%</b>${bondNames[finance.status]}</div><strong>${money(finance.bond, stable)}</strong><small>${finance.bond ? "達標後逾期未交件，保證金按出資比例加入退款。未達標、驗收未通過或完成履約則退還發起人。" : "升級前建立的專案，沿用原有條件。"}</small></div>
+  <div class="bondbox"><div class="between"><b>履約保證金 ${Number(finance.rate) / 100}%</b>${bondNames[finance.status]}</div><strong>${money(finance.bond, stable)}</strong><small>${finance.bond ? "達標後逾期未交件，保證金按出資比例加入退款。未達標、驗收未通過或完成履約則退還發起人。" : "本專案免繳保證金。"}</small></div>
   <div class="note"><i data-lucide="shield-check"></i><div><b>智能合約託管</b><p>每期驗收通過才撥款。逾期或未通過時，可按出資比例領回未核准的款項。</p><button data-action="copy">${short(address)} <i data-lucide="copy"></i></button></div></div></aside></div>`;
   icons();
   if (tab === 1) {
@@ -317,7 +343,7 @@ async function render() {
   }
 }
 function rules() {
-  return `<p>募資期 30 天，達標即停止收款。未達標可全額取回。每期交件期限 30 天，提交成果後開放投票 7 天。</p><p>按贊助金額計票。同意金額超過全部贊助的 50% 才通過，依序核准 20%、30%、50%。任何人都可於截止後結算。</p><p>發起人需自行墊付首期費用。成果真實性由贊助者審查。拒絕、平票、參與不足或逾期會終止專案。退款按比例向下取整至幣種最小單位。</p><p>可升級 UUPS 代理，由 2/3 Safe 多簽透過 48 小時時間鎖管理。升級可能影響現有資金。</p>新案可使用 ETH 或${live ? "Sepolia USDC" : "本地 Mock USDC"}，發起人繳同幣種保證金。僅達標後逾期未交件才會扣除，已送審但未通過不扣。<p>USDC 合約</p><small>${config.token}</small>代理合約<small>${address}</small>時間鎖<small>${lock}</small>`;
+  return `<p>募資期 30 天，達標即停止收款。未達標可全額取回。每期交件期限 30 天，提交成果後開放投票 7 天。</p><p>按贊助金額計票。同意金額超過全部贊助的 50% 才通過，依序核准 20%、30%、50%。任何人都可於截止後結算。</p><p>發起人需自行墊付首期費用。成果真實性由贊助者審查。拒絕、平票、參與不足或逾期會終止專案。退款按比例向下取整至幣種最小單位。</p><p>可升級 UUPS 代理，由 2/3 Safe 多簽透過 48 小時時間鎖管理。升級可能影響現有資金。</p>新案可使用 ETH 或${live ? "Sepolia USDC" : "本地 Mock USDC"}，保證金以相同幣種計收，費率為 0% 時免繳。僅達標後逾期未交件才會扣除，已送審但未通過不扣。<p>USDC 合約</p><small>${config.token}</small>代理合約<small>${address}</small>時間鎖<small>${lock}</small>`;
 }
 $("#guide").onclick = () => modal("募資與驗收規則", rules());
 $("#balance").onclick = () =>
@@ -378,9 +404,13 @@ $("#new").onclick = () =>
         const amount = parseInput(goal, usdc);
         if (!name || terms.some((s) => !s) || amount < 100n)
           throw Error("請填齊所有欄位，目標至少 100 個最小單位");
+        await ensureOpen();
+        if ((await fund.bondBps()) !== rate)
+          throw Error("保證金已變更，請重新開啟表單");
         const bond = quote(amount, rate);
         if (
           usdc &&
+          bond > 0n &&
           !(await authorized(
             bond,
             $("#modal .primary"),
@@ -410,9 +440,12 @@ $("#new").onclick = () =>
       } catch {}
       $("#quote").textContent =
         "發起人保證金 " + Number(rate) / 100 + "% ・ " + total;
-      $("#modal .primary").textContent = usdc
-        ? "授權 USDC 保證金"
-        : "繳納保證金並建立";
+      $("#modal .primary").textContent =
+        rate === 0n
+          ? "免保證金建立"
+          : usdc
+            ? "授權 USDC 保證金"
+            : "繳納保證金並建立";
     };
     if (live) $("#asset option").textContent = "Sepolia USDC";
     $("#asset").onchange = update;
@@ -420,6 +453,10 @@ $("#new").onclick = () =>
     update();
   });
 const quote = (goal, rate) => (goal * rate + 9999n) / 10000n;
+async function ensureOpen() {
+  if ((await fund.version()) >= 4n && (await fund.fundingPaused()))
+    throw Error("已暫停募資，請重新讀取");
+}
 async function authorized(value, btn, txt) {
   if ((await token.balanceOf(who)) < value)
     throw Error("USDC 餘額不足，請從頁首領取測試幣");
@@ -502,6 +539,7 @@ document.addEventListener("click", (e) => {
     if (action === "max")
       return ($("#amount").value = fmt(project.goal - project.raised, stable));
     if (action === "pledge") {
+      await ensureOpen();
       const value = parseInput($("#amount").value, stable);
       if (value <= 0n || value > project.goal - project.raised)
         throw Error("金額須大於零且不能超過剩餘目標");

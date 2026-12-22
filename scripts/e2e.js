@@ -57,7 +57,7 @@ const { address, abi } = require("../web/deployment.json");
     } else {
       const initial = await provider.getBalance(address);
       await capture("desktop");
-      const start = await provider.send("evm_snapshot", []);
+      let start = await provider.send("evm_snapshot", []);
       await click(".tile[href='#project/7']", ".controls");
       await capture("usdc");
       await act("max");
@@ -72,7 +72,12 @@ const { address, abi } = require("../web/deployment.json");
       console.log(
         "PASS USDC approval, 350 pledge and 367.5 payout including compensation",
       );
-      await click("#govern", ".signer");
+      // The preceding missed-delivery scenario advances 30 days and expires all funding.
+      assert(await provider.send("evm_revert", [start]));
+      start = await provider.send("evm_snapshot", []);
+      await click("#govern", "#rateInput");
+      await page.fill("#rateInput", "7.25");
+      await click("#rateForm button", ".signer");
       await role(4);
       await click("#signPolicy");
       await role(5);
@@ -82,11 +87,32 @@ const { address, abi } = require("../web/deployment.json");
       await click("#executePolicy");
       await click("dialog .primary");
       await click("#executePolicy");
-      assert.equal(await fund.bondBps(), 600n);
+      assert.equal(await fund.bondBps(), 725n);
       assert.equal((await fund.financing(7)).rate, 500n);
       console.log(
         "PASS two Safe approvals, queue, wait, apply new rate to future projects",
       );
+      for (const action of ["pause", "resume"]) {
+        await click("#govern", "#rateInput");
+        await click('a[href^="#govern/' + action + '/"]', ".signer");
+        await role(4);
+        await click("#signPolicy");
+        await role(5);
+        await click("#signPolicy");
+        await click("#queuePolicy");
+        await click("#executePolicy");
+        await click("dialog .primary");
+        await click("#executePolicy");
+        assert.equal(await fund.fundingPaused(), action === "pause");
+        assert.equal(await page.isDisabled("#new"), action === "pause");
+        await click("#list", ".tile");
+        await click(".tile[href='#project/1']", ".controls");
+        assert.equal(
+          await page.locator('[data-action="pledge"]').count(),
+          action === "pause" ? 0 : 1,
+        );
+      }
+      console.log("PASS pause and resume launch and pledge controls");
       assert(await provider.send("evm_revert", [start]));
       await page.goto("http://127.0.0.1:3000/");
       await ready(".tile");
@@ -216,7 +242,7 @@ const { address, abi } = require("../web/deployment.json");
     await count(1);
     assert.equal(errors.length, 0, errors.join("; "));
     console.log(
-      "PASS create V3 USDC with 5% deposit, upload cover, reload and search by summary",
+      "PASS create V4 USDC with 5% deposit, upload cover, reload and search by summary",
     );
   } catch (e) {
     console.log((await page.innerText("body")).slice(-850));

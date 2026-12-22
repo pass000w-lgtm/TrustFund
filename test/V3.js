@@ -149,10 +149,15 @@ describe("TrustFund V3", function () {
   });
   it("Safe alone can propose. Two owners and the full delay change future bonds only", async () => {
     await launch();
-    const g = await policy(f, ethers.provider, {
-      safe: safe.target,
-      lock: lock.target,
-    });
+    const g = await policy(
+      f,
+      ethers.provider,
+      {
+        safe: safe.target,
+        lock: lock.target,
+      },
+      "600",
+    );
     assert.equal(g.threshold, 2);
     assert.equal(g.owners.length, 3);
     for (const role of [

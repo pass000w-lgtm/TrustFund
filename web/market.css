@@ -772,3 +772,12 @@ nav {
     font-size: 12px;
   }
 }
+
+.gov .card {min-width:0;overflow-wrap:anywhere}
+.gov .secondary {display:block;text-align:center;margin:14px 0}
+.gov hr {margin:26px 0;border:0;border-top:1px solid var(--line)}
+.gov a {color:var(--brand);font-weight:650}
+.gov #rateInput {margin-top:8px;width:100%;padding:12px;border:1px solid var(--line);border-radius:9px}
+.gov p {line-height:1.7}
+#new:disabled {opacity:.68;cursor:not-allowed}
+.launch .card, #modal {overflow-wrap:anywhere}

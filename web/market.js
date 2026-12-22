@@ -95,8 +95,9 @@ export async function market(fund, rpc, who, page, icons) {
  <div class="chips">${["全部", ...categories.slice(1)].map((c, i) => `<button data-cat="${i || -1}">${c}</button>`).join("")}<small id="found"></small></div>
  <div id="results"></div></section>`;
   if (!items.length) {
-    $("#feature").innerHTML =
-      '<div class="pitch"><h2>開始第一個募資專案</h2><p>連接 Sepolia 錢包後即可發起專案。想先熟悉操作，可以用模擬版體驗募資與退款。</p><a class="see" href="/?demo=1">體驗模擬版</a></div>';
+    $("#feature").innerHTML = !$("#pauseNotice").hidden
+      ? '<div class="pitch"><h2>募資暫停中</h2><p>恢復後即可發起專案。</p><a class="see" href="/?demo=1">體驗模擬版</a></div>'
+      : '<div class="pitch"><h2>開始第一個募資專案</h2><p>連接 Sepolia 錢包後即可發起專案。想先熟悉操作，可以用模擬版體驗募資與退款。</p><a class="see" href="/?demo=1">體驗模擬版</a></div>';
   }
   const picks = items.slice(0, 3);
   function feature() {
@@ -227,7 +228,11 @@ function dashboard(items, who, managing, icons) {
         })
         .join("") ||
       `<div class="blank">${pending ? "目前沒有待處理的專案" : managing ? "這個地址尚未發起專案" : "這個地址尚未贊助專案"}<p>${managing ? '<button class="secondary" id="start">發起專案</button>' : '<a href="#list">探索專案 →</a>'}</p></div>`;
-    if ($("#start")) $("#start").onclick = () => $("#new").click();
+    if ($("#start")) {
+      $("#start").disabled = $("#new").disabled;
+      if ($("#new").disabled) $("#start").textContent = "募資已暫停";
+      $("#start").onclick = () => $("#new").click();
+    }
   }
   $("#all").onclick = () => {
     draw(false);

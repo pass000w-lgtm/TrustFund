@@ -4,7 +4,7 @@ const { writeFileSync } = require("node:fs");
 async function snapshot(rpc) {
   const txs = [];
   let prev = 0;
-  for (let n = 1; n <= 45; n++) {
+  for (let n = 1; n <= 50; n++) {
     const b = await rpc.getBlock(n, true);
     const t = b.prefetchedTransactions[0];
     if (!t) throw Error("Expected seed transaction " + n);
