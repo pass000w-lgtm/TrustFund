@@ -25,7 +25,8 @@ const lockABI = [
   "function hashOperation(address,uint256,bytes,bytes32,bytes32) view returns(bytes32)",
 ];
 
-// Each owner signs an on-chain approval. Safe verifies sorted pre-approved hash signatures.
+// Safe treats the executor's own v=1 signature as consent. Every other
+// signer must have approved this exact Safe transaction hash on chain.
 export const signatures = (owners) =>
   concat(
     [...owners]
@@ -48,6 +49,7 @@ const actions = new Interface([
   "function setFundingPaused(bool)",
   "function setBondBps(uint16)",
   "function upgradeToAndCall(address,bytes)",
+  "function initializeOperations(address)",
 ]);
 
 // A link pins the exact action AND Safe nonce. No arbitrary calldata from URLs.
@@ -86,21 +88,37 @@ export async function policy(fund, rpc, config, choice, pinned) {
   else if (action === "upgrade")
     data = actions.encodeFunctionData("upgradeToAndCall", [
       config.implementation,
-      "0x",
+      actions.encodeFunctionData("initializeOperations", [safe.target]),
     ]);
   else throw Error("未知提案");
   const serial = pinned ?? nonce;
-  const args = [fund.target, 0, data, ZeroHash, id("TrustFund/Bond/" + serial)];
-  const eta = await lock.getTimestamp(await lock.hashOperation(...args));
+  const direct = action !== "upgrade" && (await fund.version()) >= 4n;
+  let args,
+    eta = 0n,
+    applied = false;
+  let target = fund.target,
+    call = data;
+  if (direct) {
+    if ((await fund.operationsSafe()) !== safe.target)
+      throw Error("治理錢包不符，已停止簽署");
+    if (serial < nonce)
+      applied = (await fund.executedPolicy(serial)) === keccak256(data);
+  } else {
+    args = [fund.target, 0, data, ZeroHash, id("TrustFund/Bond/" + serial)];
+    eta = await lock.getTimestamp(await lock.hashOperation(...args));
+    target = lock.target;
+    call = lock.interface.encodeFunctionData("schedule", [...args, delay]);
+  }
   const queued = eta > 1n;
-  const call = lock.interface.encodeFunctionData("schedule", [...args, delay]);
-  const tx = [lock.target, 0, call, 0, 0, 0, 0, ZeroAddress, ZeroAddress];
+  const tx = [target, 0, call, 0, 0, 0, 0, ZeroAddress, ZeroAddress];
   const hash = await safe.getTransactionHash(...tx, serial);
   const votes = await Promise.all(
     owners.map((o) => safe.approvedHashes(o, hash)),
   );
   const approved = owners.filter((_, i) => votes[i] === 1n);
   return {
+    direct,
+    applied,
     action,
     nonce,
     serial,
@@ -179,7 +197,9 @@ export async function governance({
     lock,
   } = g;
   const canSign = owners.includes(who) && !approved.includes(who);
-  const enough = approved.length >= threshold;
+  const done = g.applied || eta === 1n;
+  const finalSigner = canSign && approved.length === threshold - 1;
+  const executeNow = approved.length >= threshold || finalSigner;
   const valid =
     next !== null
       ? next !== rate && (modern || (next >= 100n && next <= 1000n))
@@ -201,68 +221,70 @@ export async function governance({
     next !== null
       ? `<p>目標 1,000 USDC 的新專案需繳 ${Number(next) / 10} USDC。既有專案維持原比例。</p>`
       : action === "upgrade"
-        ? `<p>保留代理地址、專案與目前費率。啟用 0–100% 自訂費率及暫停、恢復募資。</p><small>V4 實作地址<br>${upgrade.address}</small>`
+        ? `<p>沿用代理地址、專案與目前費率，授權下方 Safe 即時調整保證金、暫停及恢復募資。升級本身仍須等待時間鎖。</p><small>V4 實作地址<br>${upgrade.address}</small>`
         : `<p>${action === "pause" ? "停止發起新案及所有 ETH、USDC 贊助。" : "重新開放發起及未截止專案的贊助。"}原有截止日照常計時，交件、投票、結算、提款及退款不受影響。</p>`;
-  const state =
-    eta === 1n
-      ? "已執行"
-      : queued
-        ? seconds > 0
-          ? "時間鎖等待中"
-          : "已解鎖"
-        : serial !== nonce
-          ? "提案序號失效"
-          : !valid
-            ? "目前無法執行"
-            : enough
-              ? "可送交時間鎖"
-              : "徵求簽署";
-  const controls =
-    eta === 1n
-      ? '<p class="hint">已完成，請核對上方最新狀態。</p>'
-      : queued
-        ? `<p>鏈上解鎖時間　${new Date(Number(eta) * 1000).toLocaleString("zh-TW")}</p>
-       <button class="primary" id="executePolicy" ${!valid || (config.live && seconds > 0) ? "disabled" : ""}>${seconds > 0 ? (config.live ? "等待解鎖" : "快轉至解鎖時間") : "執行提案"}</button>`
-        : serial !== nonce || !valid
-          ? '<p class="hint">請返回治理頁依最新狀態重新建立提案。</p>'
-          : enough
-            ? '<button class="primary" id="queuePolicy">送交時間鎖</button>'
-            : canSign
-              ? '<button class="primary" id="signPolicy">簽署同意</button>'
-              : '<p class="hint">請連接尚未同意的 Safe 簽署人錢包。</p>';
+  let state, controls;
+  if (done) {
+    state = "已執行";
+    controls = '<p class="hint">提案已在鏈上執行。上方顯示最新狀態。</p>';
+  } else if (queued) {
+    state = seconds > 0 ? "時間鎖等待中" : "已解鎖";
+    controls = `<p>鏈上解鎖時間　${new Date(Number(eta) * 1000).toLocaleString("zh-TW")}</p>
+      <button class="primary" id="executePolicy" ${!valid || seconds > 0 ? "disabled" : ""}>${seconds > 0 ? "等待解鎖" : "執行提案"}</button>`;
+  } else if (serial !== nonce || !valid) {
+    state = serial !== nonce ? "提案序號失效" : "目前無法執行";
+    controls = '<p class="hint">請返回治理頁依最新狀態重新建立提案。</p>';
+  } else if (executeNow) {
+    state = g.direct ? "可立即執行" : "可送交時間鎖";
+    controls = `<button class="primary" id="applyPolicy">${finalSigner ? "簽署並" : ""}${g.direct ? "立即執行" : "送交時間鎖"}</button>`;
+  } else {
+    state = "徵求簽署";
+    controls = canSign
+      ? '<button class="primary" id="signPolicy">簽署同意</button>'
+      : `<p class="hint">${approved.includes(who) ? "你已同意，請交給另一位簽署人。" : "請連接尚未同意的 Safe 簽署人錢包。"}</p>`;
+  }
   const review = `<small>Safe 序號 ${serial} ・ ${state}</small>
     <h2>${description(action)}</h2>${details}
-    <div class="between"><b>同意簽署</b>${approved.length} / ${threshold} 票</div>
-    ${owners.map((o, i) => `<div class="signer"><b>簽署人 ${"ABC"[i]} ${o === who ? "（你）" : ""}</b><code>${o.slice(0, 6)}…${o.slice(-4)}</code><span>${approved.includes(o) ? "✓ 已同意" : "尚未同意"}</span></div>`).join("")}
-    ${controls}<small>Safe 交易雜湊<br>${g.hash}</small>
-    ${config.live ? '<button id="sharePolicy" class="secondary">複製提案連結</button><p>請保留此網址，供其他簽署人核對、排程和到期後執行。</p>' : ""}
-    <a href="#govern">← 返回治理頁</a>`;
-  const draft = `<h2>調整履約保證金</h2>
-    <form id="rateForm"><label>新專案保證金比例（%）<input id="rateInput" inputmode="decimal" required placeholder="例如 7.25"></label>
-    <p>${modern ? "0 至 100，輸入 0 可免收保證金" : "V3 可設定 1 至 10"}，最多兩位小數。既有專案不變。</p>
-    <button class="primary">預覽費率提案</button></form>
-    <hr><h2>募資服務</h2>
-    <p>暫停期間禁止發起新案與贊助。原有期限繼續計時，仍可交件、投票、結算、提款與退款。</p>
     ${
-      modern
-        ? `<a class="secondary" href="#govern/${paused ? "resume" : "pause"}/${nonce}">預覽${paused ? "恢復" : "暫停"}募資提案</a>`
-        : `<p class="hint">需先升級 V4 才能暫停、恢復募資，或將保證金設為 0–100%。</p>
+      done || queued
+        ? `<p>已通過 Safe 多簽門檻（${threshold} / ${owners.length}）。</p>`
+        : `    <div class="between"><b>同意簽署</b>${approved.length} / ${threshold} 票</div>
+    ${owners.map((o, i) => `<div class="signer"><b>簽署人 ${"ABC"[i]} ${o === who ? "（你）" : ""}</b><code>${o.slice(0, 6)}…${o.slice(-4)}</code><span>${approved.includes(o) ? "✓ 已同意" : "尚未同意"}</span></div>`).join("")}
+`
+    }
+    ${controls}<small>Safe 交易雜湊<br>${g.hash}</small>
+    ${config.live ? '<button id="sharePolicy" class="secondary">複製提案連結</button><p>將連結交給另一位簽署人，雙方核對相同的動作、序號與交易雜湊。</p>' : ""}
+    <a href="#govern">← 返回治理頁</a>`;
+  const service = `<h2>募資服務</h2>
+    <p>暫停期間禁止發起新案與贊助。原有期限繼續計時，可交件、投票、結算、提款與退款。</p>
+    <a class="serviceAction ${paused ? "resume" : "pause"}" href="#govern/${paused ? "resume" : "pause"}/${nonce}">${paused ? "恢復" : "暫停"}募資</a>`;
+  const migration = `<h2>啟用即時治理</h2>
+    <p>V3 尚未支援暫停。升級一次後，暫停、恢復與費率變更都由 Safe 直接執行。</p>
     <small>V4 實作合約<br>${upgrade.address}</small>
     ${
       deployed
         ? `<a class="secondary" href="#govern/upgrade/${nonce}">預覽 V4 升級提案</a>`
         : config.live
-          ? '<button class="secondary" id="deployV4">部署 V4 實作合約</button><p>僅需一位錢包支付測試 Gas。部署後仍需多簽排程升級。</p>'
+          ? '<button class="primary" id="deployV4">部署 V4 實作合約</button><p>需連接錢包支付 Sepolia Gas，部署後再提出升級。</p>'
           : ""
-    }`
-    }`;
+    }
+    <a href="/?demo=1#govern">先在模擬版操作即時治理 ↗</a>`;
+  const draft = `${modern ? service : migration}<hr>
+    <h2>調整履約保證金</h2>
+    <form id="rateForm"><label>新專案保證金比例（%）<input id="rateInput" inputmode="decimal" required placeholder="例如 7.25"></label>
+    <p>${modern ? "0 至 100，輸入 0 可免收保證金" : "V3 可設定 1 至 10，仍需等待時間鎖"}。最多兩位小數，既有專案不變。</p>
+    <button class="primary">預覽費率提案</button></form>`;
   $("#app").innerHTML =
     `<div class="dash gov"><div class="marketTitle"><h1>多簽治理</h1><button data-action="refresh">重新讀取</button></div>
     <p>${config.live ? "Sepolia" : "本機模擬"} ・ V${version}　募資${paused ? "已暫停" : "開放中"}　目前保證金 <b>${Number(rate) / 100}%</b></p>
     <div class="grid"><section class="card">${route ? review : draft}</section>
     <aside class="card"><h2>治理流程</h2><b>${owners.length} 人中至少 ${threshold} 人同意</b>
-    <p>先預覽並分享同一提案。簽署後仍須送交時間鎖，同序號只有一份提案能排程。</p>
-    <b>延遲 ${Number(delay) / 3600} 小時</b><p>從排程成功起算，期滿後任何人都可執行。暫停及恢復也適用。</p>
+    <p>第一位簽署人按「簽署同意」，再${config.live ? "分享提案連結給另一位簽署人" : "從上方切換至另一位簽署人"}。同一序號只能執行一份提案。</p>
+    ${
+      modern
+        ? `<b>即時生效</b><p>另一位簽署人按「簽署並立即執行」。交易確認後，暫停、恢復或費率調整即生效，無需排程。合約升級仍受時間鎖保護。</p>`
+        : `<b>升級須等待 ${Number(delay) / 3600} 小時</b><p>另一位簽署人按「簽署並送交時間鎖」。請保存連結，期滿後重新讀取並按「執行提案」。</p>`
+    }
     ${
       recent.length
         ? `<h3>此裝置最近開啟</h3>${recent
@@ -331,28 +353,18 @@ export async function governance({
   if ($("#signPolicy"))
     $("#signPolicy").onclick = () =>
       run(() => transact(safe, "approveHash", g.hash));
-  if ($("#queuePolicy"))
-    $("#queuePolicy").onclick = () =>
-      run(() =>
-        transact(
-          safe,
-          "execTransaction",
-          ...g.tx,
-          signatures(approved.slice(0, threshold)),
-        ),
-      );
+  if ($("#applyPolicy"))
+    $("#applyPolicy").onclick = () =>
+      run(async () => {
+        // The final owner can authorize and execute in the same Safe transaction.
+        const signers = finalSigner
+          ? [...approved, who]
+          : approved.slice(0, threshold);
+        if ((await safe.nonce()) !== serial)
+          throw Error("Safe 序號已變更，請重新讀取");
+        await transact(safe, "execTransaction", ...g.tx, signatures(signers));
+      });
   if ($("#executePolicy"))
     $("#executePolicy").onclick = () =>
-      seconds <= 0
-        ? run(() => transact(lock, "execute", ...g.args))
-        : modal(
-            "快轉本地鏈時間",
-            '<p>所有專案的截止時間也會一起推進。</p><button class="primary">確認快轉</button>',
-            async () => {
-              await rpc.send("evm_increaseTime", [seconds]);
-              await rpc.send("evm_mine", []);
-              $("dialog").close();
-              await render();
-            },
-          );
+      run(() => transact(lock, "execute", ...g.args));
 }

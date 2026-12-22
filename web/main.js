@@ -161,12 +161,14 @@ async function transact(contract, name, ...args) {
 }
 const button = (action, label, style = "primary") =>
   `<button class="${style}" data-action="${action}">${label}</button>`;
+let tracksFunding = false;
 async function render() {
   const page = location.hash.startsWith("#govern/")
     ? "govern"
     : location.hash.slice(1);
   const version = await fund.version();
   const paused = version >= 4n && (await fund.fundingPaused());
+  tracksFunding = version >= 4n;
   $("#new").disabled = paused;
   $("#new").textContent = paused ? "已暫停募資" : "＋ 發起專案";
   $("#pauseNotice").hidden = !paused;
@@ -343,7 +345,7 @@ async function render() {
   }
 }
 function rules() {
-  return `<p>募資期 30 天，達標即停止收款。未達標可全額取回。每期交件期限 30 天，提交成果後開放投票 7 天。</p><p>按贊助金額計票。同意金額超過全部贊助的 50% 才通過，依序核准 20%、30%、50%。任何人都可於截止後結算。</p><p>發起人需自行墊付首期費用。成果真實性由贊助者審查。拒絕、平票、參與不足或逾期會終止專案。退款按比例向下取整至幣種最小單位。</p><p>可升級 UUPS 代理，由 2/3 Safe 多簽透過 48 小時時間鎖管理。升級可能影響現有資金。</p>新案可使用 ETH 或${live ? "Sepolia USDC" : "本地 Mock USDC"}，保證金以相同幣種計收，費率為 0% 時免繳。僅達標後逾期未交件才會扣除，已送審但未通過不扣。<p>USDC 合約</p><small>${config.token}</small>代理合約<small>${address}</small>時間鎖<small>${lock}</small>`;
+  return `<p>募資期 30 天，達標即停止收款。未達標可全額取回。每期交件期限 30 天，提交成果後開放投票 7 天。</p><p>按贊助金額計票。同意金額超過全部贊助的 50% 才通過，依序核准 20%、30%、50%。任何人都可於截止後結算。</p><p>發起人需自行墊付首期費用。成果真實性由贊助者審查。拒絕、平票、參與不足或逾期會終止專案。退款按比例向下取整至幣種最小單位。</p><p>UUPS 合約升級須經 2/3 Safe 多簽與 48 小時時間鎖。V4 的暫停、恢復與費率調整由 Safe 多簽立即執行。升級可能影響現有資金。</p>新案可使用 ETH 或${live ? "Sepolia USDC" : "本地 Mock USDC"}，保證金以相同幣種計收，費率為 0% 時免繳。僅達標後逾期未交件才會扣除，已送審但未通過不扣。<p>USDC 合約</p><small>${config.token}</small>代理合約<small>${address}</small>時間鎖<small>${lock}</small>`;
 }
 $("#guide").onclick = () => modal("募資與驗收規則", rules());
 $("#balance").onclick = () =>
@@ -568,6 +570,27 @@ document.addEventListener("click", (e) => {
   });
 });
 run(render);
+
+// Reflect pauses submitted from another wallet without interrupting a form.
+// The contract itself enforces the restriction from the execution block.
+if (live) {
+  let checking = false;
+  const idle = () => !document.hidden && !busy && !$("dialog").open;
+  async function syncFunding() {
+    if (!tracksFunding || checking || !idle()) return;
+    checking = true;
+    try {
+      const paused = await fund.fundingPaused();
+      if (idle() && paused !== $("#new").disabled) await run(render);
+    } catch {
+      // Retry after the next block. Never assume a failed read means open.
+    } finally {
+      checking = false;
+    }
+  }
+  document.addEventListener("visibilitychange", syncFunding);
+  setInterval(syncFunding, 12000);
+}
 async function upload(file, coverOnly = false) {
   if (!file?.name) return "";
   if (file.size > 10485760) throw Error("上限 10 MiB");

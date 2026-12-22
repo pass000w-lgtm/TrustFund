@@ -781,3 +781,14 @@ nav {
 .gov p {line-height:1.7}
 #new:disabled {opacity:.68;cursor:not-allowed}
 .launch .card, #modal {overflow-wrap:anywhere}
+.gov .serviceAction {
+  display:block;
+  padding:13px;
+  font-weight:700;
+  text-align:center;
+  border-radius:10px;
+  color:white;
+}
+.gov .pause {background:#a63d29}
+.gov .resume {background:var(--brand)}
+.gov .serviceAction:hover {filter:brightness(1.12)}

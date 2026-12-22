@@ -81,16 +81,13 @@ const { address, abi } = require("../web/deployment.json");
       await role(4);
       await click("#signPolicy");
       await role(5);
-      await click("#signPolicy");
       await capture("safe");
-      await click("#queuePolicy");
-      await click("#executePolicy");
-      await click("dialog .primary");
-      await click("#executePolicy");
+      await click("#applyPolicy");
+      assert.equal(await page.locator("#executePolicy").count(), 0);
       assert.equal(await fund.bondBps(), 725n);
       assert.equal((await fund.financing(7)).rate, 500n);
       console.log(
-        "PASS two Safe approvals, queue, wait, apply new rate to future projects",
+        "PASS final Safe signer applies new rate immediately to future projects only",
       );
       for (const action of ["pause", "resume"]) {
         await click("#govern", "#rateInput");
@@ -98,11 +95,8 @@ const { address, abi } = require("../web/deployment.json");
         await role(4);
         await click("#signPolicy");
         await role(5);
-        await click("#signPolicy");
-        await click("#queuePolicy");
-        await click("#executePolicy");
-        await click("dialog .primary");
-        await click("#executePolicy");
+        await click("#applyPolicy");
+        assert.equal(await page.locator("#executePolicy").count(), 0);
         assert.equal(await fund.fundingPaused(), action === "pause");
         assert.equal(await page.isDisabled("#new"), action === "pause");
         await click("#list", ".tile");

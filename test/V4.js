@@ -41,30 +41,73 @@ describe("V4 governance", function () {
     const sig = signatures(g.owners.slice(0, 2));
     await safe.connect(owners[0]).approveHash(g.hash);
     await assert.rejects(safe.connect(a).execTransaction(...g.tx, sig));
-    await safe.connect(owners[1]).approveHash(g.hash);
-    await safe.connect(b).execTransaction(...g.tx, sig);
+    assert.equal(g.direct, true);
+    assert.equal(g.tx[0], f.target);
+    assert.equal(g.args, undefined);
+    await assert.rejects(safe.connect(owners[0]).execTransaction(...g.tx, sig));
+    const before = await ethers.provider.getBlock("latest");
+    await safe.connect(owners[1]).execTransaction(...g.tx, sig);
+    const after = await ethers.provider.getBlock("latest");
+    assert.equal(after.number, before.number + 1);
+    assert(after.timestamp - before.timestamp < 60);
     const loaded = await policy(f, ethers.provider, config, action, g.serial);
     assert.equal(loaded.hash, g.hash);
-    assert.equal(loaded.queued, true);
-    await assert.rejects(
-      lock.execute(...loaded.args),
-      /TimelockUnexpectedOperationState/,
+    assert.equal(loaded.applied, true);
+    assert.equal(loaded.queued, false);
+    assert.equal(loaded.eta, 0n);
+    const competing = await policy(
+      f,
+      ethers.provider,
+      config,
+      "1234",
+      g.serial,
     );
-    await advance(2);
-    await lock.connect(a).execute(...loaded.args);
-    assert.equal(
-      (await policy(f, ethers.provider, config, action, g.serial)).eta,
-      1n,
-    );
+    assert.equal(competing.applied, false);
+    await assert.rejects(safe.connect(owners[1]).execTransaction(...g.tx, sig));
   }
-  it("preserves V3 accounting, enforces timelock, fractional rates and stale quotes", async () => {
+  it("binds the original Safe once, without granting immediate upgrade rights", async () => {
+    assert.equal(await f.operationsSafe(), safe.target);
+    await assert.rejects(
+      f.initializeOperations(a.address),
+      /InvalidInitialization/,
+    );
+    await assert.rejects(
+      f.connect(owners[0]).setFundingPaused(true),
+      /Safe only/,
+    );
+    await network.provider.send("hardhat_setBalance", [
+      safe.target,
+      "0x100000000000000000",
+    ]);
+    const controller = await ethers.getImpersonatedSigner(safe.target);
+    await assert.rejects(
+      f.connect(controller).upgradeToAndCall(f.target, "0x"),
+      /timelock only/,
+    );
+    await network.provider.send("hardhat_stopImpersonatingAccount", [
+      safe.target,
+    ]);
+  });
+  it("rejects conflicting approvals and honors the second owner's execution", async () => {
+    const first = await policy(f, ethers.provider, config, "pause");
+    const second = await policy(f, ethers.provider, config, "950");
+    const sig = signatures(first.owners.slice(0, 2));
+    await safe.connect(owners[0]).approveHash(first.hash);
+    await assert.rejects(
+      safe.connect(owners[1]).execTransaction(...second.tx, sig),
+    );
+    await safe.connect(owners[1]).execTransaction(...first.tx, sig);
+    assert.equal(await f.fundingPaused(), true);
+    assert.equal(await f.bondBps(), 500n);
+  });
+  it("preserves V3 accounting, enforces immediate Safe governance, fractional rates and stale quotes", async () => {
     assert.equal(await f.version(), 4n);
     assert.equal(await f.authority(), lock.target);
     assert.equal(await f.usdc(), token.target);
     assert.equal(await f.pledged(1, a.address), unit(100));
     assert.equal(await f.fundingPaused(), false);
-    await assert.rejects(f.setFundingPaused(true), /timelock only/);
-    await assert.rejects(f.setBondBps(8), /timelock only/);
+    await assert.rejects(f.setFundingPaused(true), /Safe only/);
+    await assert.rejects(f.setBondBps(8), /Safe only/);
     await assert.rejects(f.initialize(lock.target), /InvalidInitialization/);
     await pass("725");
     assert.equal((await f.financing(1)).rate, 500n);
@@ -85,12 +128,23 @@ describe("V4 governance", function () {
       .connect(creator)
       .launch(...sample, false, 10000, { value: unit(1000) });
     assert.equal((await f.financing(4)).bond, unit(1000));
-    await network.provider.send("hardhat_setBalance", [
-      lock.target,
-      "0x100000000000000000",
-    ]);
-    const controller = await ethers.getImpersonatedSigner(lock.target);
-    await assert.rejects(f.connect(controller).setBondBps(10001), /rate/);
+    const badData = f.interface.encodeFunctionData("setBondBps", [10001]);
+    const sig = signatures(owners.slice(0, 2).map((o) => o.address));
+    const tx = [
+      f.target,
+      0,
+      badData,
+      0,
+      0,
+      0,
+      0,
+      ethers.ZeroAddress,
+      ethers.ZeroAddress,
+    ];
+    const hash = await safe.getTransactionHash(...tx, await safe.nonce());
+    await safe.connect(owners[0]).approveHash(hash);
+    await assert.rejects(safe.connect(owners[1]).execTransaction(...tx, sig));
+    assert.equal(await f.bondBps(), 10000n);
   });
   it("blocks both assets while paused and resumes existing funding", async () => {
     await f.connect(creator).launch(...sample, false, 500, { value: unit(50) });

@@ -1,39 +1,45 @@
 
+> trustfund@3.0.0 test
+> hardhat test
+
+
 
   V2 profiles
     ✔ preserves old project and funds alongside immutable profile
-    ✔ rejects invalid metadata, rolls back creation and enforces original terms (59ms)
+    ✔ rejects invalid metadata, rolls back creation and enforces original terms (49ms)
     ✔ still enforces the timelock and initialization guard after upgrade
 
   TrustFund
     ✔ caps pledges, rejects self funding, blank terms and unknown projects
-    ✔ releases 20/30/50 and allows only creator to collect once
+    ✔ releases 20/30/50 and allows only creator to collect once (44ms)
     ✔ funding timeout returns every contribution and isolates projects
     ✔ strictly enforces deadline and delivery timeout
-    ✔ checks submitter, evidence, voter, double votes and early settlement (65ms)
-    ✔ tie and abstention cannot approve (64ms)
-    ✔ keeps approved but unclaimed payout separate from refunds (99ms)
+    ✔ checks submitter, evidence, voter, double votes and early settlement
+    ✔ tie and abstention cannot approve (38ms)
+    ✔ keeps approved but unclaimed payout separate from refunds (121ms)
     ✔ rejects reinitialization on both implementation and proxy
-    ✔ upgrades only via delayed operation and preserves live vote, balance and entitlements (134ms)
+    ✔ upgrades only via delayed operation and preserves live vote, balance and entitlements (164ms)
 
   TrustFund V3
-    ✔ keeps V2 ETH accounts and forbids unbonded creation
-    ✔ enforces exact asset, allowance, rate and cap (102ms)
-    ✔ returns bond on funding failure with and without contributions (107ms)
-    ✔ success pays USDC and releases the bond once (204ms)
-    ✔ rejecting a submitted milestone does not reward voters (89ms)
-    ✔ missed second delivery distributes 800+50 independently of 200 approved (96ms)
+    ✔ keeps V2 ETH accounts and forbids unbonded creation (46ms)
+    ✔ enforces exact asset, allowance, rate and cap (84ms)
+    ✔ returns bond on funding failure with and without contributions (61ms)
+    ✔ success pays USDC and releases the bond once (438ms)
+    ✔ rejecting a submitted milestone does not reward voters
+    ✔ missed second delivery distributes 800+50 independently of 200 approved (58ms)
     ✔ ETH bonds round up, cannot be skipped and compensate on timeout
-    ✔ Safe alone can propose. Two owners and the full delay change future bonds only (368ms)
+    ✔ Safe alone can propose. Two owners and the full delay change future bonds only (258ms)
 
   V4 governance
-    ✔ preserves V3 accounting, enforces timelock, fractional rates and stale quotes (330ms)
-    ✔ allows 0 without token approval, 100% with full deposit and rejects over 100% (442ms)
-    ✔ blocks both assets while paused and resumes existing funding (287ms)
-    ✔ keeps delivery, voting, payouts, refunds and bond returns open during pause (166ms)
+    ✔ binds the original Safe once, without granting immediate upgrade rights
+    ✔ rejects conflicting approvals and honors the second owner's execution (49ms)
+    ✔ preserves V3 accounting, enforces immediate Safe governance, fractional rates and stale quotes (206ms)
+    ✔ allows 0 without token approval, 100% with full deposit and rejects over 100% (92ms)
+    ✔ blocks both assets while paused and resumes existing funding (168ms)
+    ✔ keeps delivery, voting, payouts, refunds and bond returns open during pause (118ms)
     ✔ parses exact basis points with version-aware limits
-    ✔ checks Sepolia layout and the exact deterministic implementation bytecode (325ms)
+    ✔ checks Sepolia layout and the exact deterministic implementation bytecode (55ms)
 
 
-  26 passing (6s)
+  28 passing (5s)
 

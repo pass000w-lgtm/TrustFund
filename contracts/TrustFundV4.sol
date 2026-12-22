@@ -5,6 +5,11 @@ import "./TrustFundV2.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 
+interface IFundingSafe {
+    function nonce() external view returns (uint256);
+    function getThreshold() external view returns (uint256);
+}
+
 /// @custom:oz-upgrades-from TrustFundV3
 // Keep V3 frozen for reproducible Sepolia CREATE2 builds. Preserve every V3 slot.
 contract TrustFundV4 is TrustFundV2 {
@@ -23,6 +28,9 @@ contract TrustFundV4 is TrustFundV2 {
     uint16 public bondBps;
 
     bool public fundingPaused;
+    IFundingSafe public operationsSafe;
+    mapping(uint256 => bytes32) public executedPolicy;
+    event OperationsSafeBound(address indexed safe);
     event FundingPausedChanged(bool paused);
 
     modifier fundingOpen() {
@@ -30,8 +38,27 @@ contract TrustFundV4 is TrustFundV2 {
         _;
     }
 
-    function setFundingPaused(bool paused) external {
+    // Bound atomically through the original timelock's upgradeToAndCall.
+    function initializeOperations(address safe) external reinitializer(4) {
         require(msg.sender == authority, "timelock only");
+        TimelockController lock = TimelockController(payable(authority));
+        require(lock.hasRole(lock.PROPOSER_ROLE(), safe), "unknown proposer");
+        require(IFundingSafe(safe).getThreshold() >= 2, "multisig required");
+        operationsSafe = IFundingSafe(safe);
+        emit OperationsSafeBound(safe);
+    }
+
+    // Safe increments its nonce before calling the target. Keep an on-chain
+    // receipt so a competing proposal with the same nonce is never shown as executed.
+    modifier onlyOperationsSafe() {
+        require(msg.sender == address(operationsSafe), "Safe only");
+        uint256 serial = operationsSafe.nonce() - 1;
+        require(executedPolicy[serial] == bytes32(0), "already applied");
+        executedPolicy[serial] = keccak256(msg.data);
+        _;
+    }
+
+    function setFundingPaused(bool paused) external onlyOperationsSafe {
         require(paused != fundingPaused, "unchanged");
         fundingPaused = paused;
         emit FundingPausedChanged(paused);
@@ -48,8 +75,7 @@ contract TrustFundV4 is TrustFundV2 {
 
     function version() external pure override returns (uint256) { return 4; }
 
-    function setBondBps(uint16 next) external {
-        require(msg.sender == authority, "timelock only");
+    function setBondBps(uint16 next) external onlyOperationsSafe {
         require(next <= 10000, "rate");
         bondBps = next;
         emit RateChanged(next);
