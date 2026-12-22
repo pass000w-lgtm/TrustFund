@@ -179,3 +179,9 @@ Codex 建立合約、部署與升級腳本、測試、前端和示範資料。�
 ### 驗證紀錄
 
 verification/tests.log 收錄 20 項合約測試。verification/e2e.log 紀錄兩次瀏覽器驗證。第一輪通過贊助、逾期補償、多簽、舊案、附件與分帳流程後，測試在重整頁面時重設成體驗帳號，未能看到發起人限定的領款鍵。測試腳本已改為重新選擇建案地址，並獨立重跑建案與保證金退回流程。用 npm run e2e 可依序測試全部流程。套件以 Node.js 24 驗證。
+
+## Gemini 募資風險分析
+
+在 Vercel Production 設定 Sensitive 環境變數 `GEMINI_API_KEY`，並重新部署。使用未啟用帳單的 Google AI Studio 免費專案，限制金鑰只可使用 Generative Language API。可用 `GEMINI_MODEL` 指定帳戶可用且支援結構化輸出的免費模型，預設 gemini-2.5-flash-lite。請勿將金鑰寫入程式庫或使用 VITE_ 前綴。
+
+專案頁按分析後，後端依編號從新版 Sepolia 合約讀取標題、簡介、里程碑、目標及費率，將這些公開欄位送給 Gemini。請勿在企劃填寫個資。結果不寫入合約。每個函式實例快取一小時，收到 429 後該實例暫停一分鐘，不自動重試。免費用量限制由 Google 執行，應用程式無法防止已開啟付費的帳戶被收費。

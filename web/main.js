@@ -1,3 +1,4 @@
+import { mountRisk } from "./risk";
 import {
   Contract,
   JsonRpcProvider,
@@ -315,7 +316,9 @@ async function render() {
   <div class="by"><i data-lucide="user-round"></i> 發起人 <code>${short(p.creator)}</code>　·　<i data-lucide="layers"></i> 3 期里程碑 ・ ${categories[profile.category]}</div>
   <div class="grid"><div class="left">
   <div class="art">${cover(id, profile)}<span><b></b> ${expired ? "待結算" : phases[phase]}</span></div>
-  <p class="summary">${esc(profile.summary)}</p><div class="tabs">${["里程碑", "鏈上紀錄", "合約規則"].map((s, i) => button("tab" + i, s, tab === i ? "active" : "")).join("")}</div>
+  <p class="summary">${esc(profile.summary)}</p>
+  <section class="risk"><div class="between"><b>✦ AI 募資風險分析</b><button class="secondary">開始分析</button></div>
+  <div class="riskBody" aria-live="polite">點擊後將公開專案內容送至 Google Gemini 分析。無需錢包簽署。</div></section><div class="tabs">${["里程碑", "鏈上紀錄", "合約規則"].map((s, i) => button("tab" + i, s, tab === i ? "active" : "")).join("")}</div>
   <section id="details">${tab === 0 ? rows : tab === 1 ? "讀取中…" : rules()}</section></div>
   <aside><div class="card"><div class="muted">累積贊助金額</div>
   <div class="total">${eth(p.raised)} <span>${currency}</span></div>
@@ -328,6 +331,7 @@ async function render() {
   <div class="between">未撥餘額（含補償） <b>${eth(balance)} ${currency}</b></div></div>
   <div class="bondbox"><div class="between"><b>履約保證金 ${Number(finance.rate) / 100}%</b>${bondNames[finance.status]}</div><strong>${money(finance.bond, stable)}</strong><small>${finance.bond ? "達標後逾期未交件，保證金按出資比例加入退款。未達標、驗收未通過或完成履約則退還發起人。" : "本專案免繳保證金。"}</small></div>
   <div class="note"><i data-lucide="shield-check"></i><div><b>智能合約託管</b><p>每期驗收通過才撥款。逾期或未通過時，可按出資比例領回未核准的款項。</p><button data-action="copy">${short(address)} <i data-lucide="copy"></i></button></div></div></aside></div>`;
+  mountRisk($(".risk"), { fund, id, p, finance, profile, expired });
   icons();
   if (tab === 1) {
     const logs = await rpc.getLogs({
