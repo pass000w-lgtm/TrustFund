@@ -42,7 +42,7 @@ module.exports = async (req, res) => {
       currency: finance.stable ? "USDC" : "ETH",
       bondPercent: Number(finance.rate) / 100,
     };
-    const model = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
+    const model = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
     if (!/^gemini-[a-z0-9.-]+$/.test(model)) return fail(503, "setup");
     const r = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/models/" +
@@ -83,7 +83,11 @@ module.exports = async (req, res) => {
       until = Date.now() + 60000;
       return fail(429, "quota");
     }
-    if (!r.ok) return fail(502, "provider");
+    if (!r.ok) {
+      const reason = (await r.json().catch(() => null))?.error?.details?.[0]?.reason;
+      const code = ["API_KEY_INVALID", "API_KEY_SERVICE_BLOCKED", "API_KEY_HTTP_REFERRER_BLOCKED", "SERVICE_DISABLED", "API_KEY_IP_ADDRESS_BLOCKED"].includes(reason) ? reason : String(r.status);
+      return res.status(502).json({ error: "provider", code });
+    }
     const out = JSON.parse(
       (await r.json()).candidates[0].content.parts[0].text,
     );
