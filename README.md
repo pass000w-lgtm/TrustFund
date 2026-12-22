@@ -182,6 +182,6 @@ verification/tests.log 收錄 20 項合約測試。verification/e2e.log 紀錄�
 
 ## Gemini 募資風險分析
 
-在 Vercel Production 設定 Sensitive 環境變數 `GEMINI_API_KEY`，並重新部署。使用未啟用帳單的 Google AI Studio 免費專案，限制金鑰只可使用 Generative Language API。可用 `GEMINI_MODEL` 指定帳戶可用且支援結構化輸出的免費模型，預設 gemini-2.5-flash-lite。請勿將金鑰寫入程式庫或使用 VITE_ 前綴。
+在 Vercel Production 設定 Sensitive 環境變數 `GEMINI_API_KEY`，並重新部署。使用未啟用帳單的 Google AI Studio 免費專案，限制金鑰只可使用 Generative Language API。可用 `GEMINI_MODEL` 指定帳戶可用且支援結構化輸出的免費模型，預設 gemini-3.1-flash-lite。請勿將金鑰寫入程式庫或使用 VITE_ 前綴。
 
 專案頁按分析後，後端依編號從新版 Sepolia 合約讀取標題、簡介、里程碑、目標及費率，將這些公開欄位送給 Gemini。請勿在企劃填寫個資。結果不寫入合約。每個函式實例快取一小時，收到 429 後該實例暫停一分鐘，不自動重試。免費用量限制由 Google 執行，應用程式無法防止已開啟付費的帳戶被收費。
