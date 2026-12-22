@@ -196,6 +196,16 @@ async function render() {
       ? fmt(await token.balanceOf(who), true) + " USDC"
       : "Sepolia USDC"
     : fmt(await token.balanceOf(who), true) + " Mock USDC ＋";
+  if (page === "ten" && (mode === "demo" || config.instant))
+    return (await import("./ten")).preview({
+      fund,
+      who,
+      signed,
+      run,
+      live,
+      external,
+      render,
+    });
   if (section === "govern") {
     icons();
     return governance({

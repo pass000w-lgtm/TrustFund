@@ -210,6 +210,22 @@ async function simulator() {
     );
     if (receipt.status !== "0x1") throw Error("示範初始化失敗 #" + i);
   }
+  if (new URLSearchParams(location.search).get("demo") === "10") {
+    const { ten } = await import("./ten");
+    const fund = new Contract(demo.config.address, demo.config.abi);
+    for (const [i, item] of ten.entries()) {
+      progress.textContent = "建立示範專案 " + (i + 1) + "/10";
+      const hash = await call("eth_sendTransaction", {
+        from: demo.config.accounts[1],
+        to: fund.target,
+        data: fund.interface.encodeFunctionData("launch", item.args),
+        value: "0x" + item.value.toString(16),
+        gas: "0x200000",
+      });
+      if ((await call("eth_getTransactionReceipt", hash)).status !== "0x1")
+        throw Error("示範發起失敗");
+    }
+  }
   for (const el of document.querySelectorAll("nav button,#role,#skip,#balance"))
     el.disabled = false;
   const rpc = new BrowserProvider(engine, 31337, { cacheTimeout: -1 });
