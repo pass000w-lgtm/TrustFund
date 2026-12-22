@@ -1,0 +1,16 @@
+.flow{border:1px solid var(--line);padding:20px;border-radius:18px;background:white;margin:22px 0;font-size:14px;overflow-wrap:anywhere}
+.flowTop,.flowRows section div,.flowSum{display:flex;align-items:center;gap:7px;justify-content:space-between;flex-wrap:wrap}
+.flowTop b{font-size:18px}
+.flow small,.flowIn,.flow h4{color:var(--soft);font-size:12px}
+.flow .synced{color:var(--brand)}
+.synced:before,.flowRows section div:before{content:"";width:8px;height:8px;display:inline-block;border-radius:50%;background:var(--dot,#209467)}
+.synced:before{margin-right:6px;box-shadow:0 0 0 4px #e1f6eb}
+.flowIn{margin:16px 0 5px}
+.flowSum strong{font-size:21px;color:var(--brand)}
+.flowBar{display:flex;height:15px;gap:2px;border-radius:6px;background:#eff3ef;margin:10px 0;overflow:hidden}
+.flowBar span{min-width:3px}
+.flowRows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:14px;margin:16px 0;font-size:13px}
+.flow h4{margin:0 0 6px}
+.flowRows section div{padding:5px 0;justify-content:start}
+.flowRows b{margin-left:auto;font-variant-numeric:tabular-nums}
+.flow a{display:block;font-size:13px;color:var(--brand);margin-top:8px}
